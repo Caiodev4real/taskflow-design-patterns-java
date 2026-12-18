@@ -2,3 +2,34 @@ out/
 *.class
 .vscode/
 .idea/
+# Dependências e compilação
+node_modules/
+target/
+dist/
+*.tsbuildinfo
+
+# Banco de dados local
+data/
+*.db
+*.mv.db
+*.trace.db
+*.sqlite*
+
+# Credenciais
+.env
+.env.*
+!.env.example
+application-local.properties
+application-local.yml
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+
+# Logs
+*.log
+
+# IDEs
+.vscode/
+.idea/
