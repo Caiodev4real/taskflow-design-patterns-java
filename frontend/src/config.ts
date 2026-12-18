@@ -1,4 +1,3 @@
-import {LocalTaskRepository} from './repository.ts';
 import type {TaskRepository} from './repository.ts';
 import {HttpTaskRepository} from './httpRepository.ts';
 import type {HttpTaskContract} from './httpRepository.ts';
@@ -25,7 +24,14 @@ const taskContract:HttpTaskContract = {
  decodeList:json=>{if(!Array.isArray(json))throw Error('Lista inválida recebida da API.');return json.map(decodeTask);},
  decodeTask,
 };
-export const localMode = import.meta.env.VITE_TASKFLOW_MODE==='local';
-export const repository:TaskRepository = localMode
- ?new LocalTaskRepository()
- :new HttpTaskRepository(window.location.origin,taskContract);
+
+export function createRepository(token:string,onUnauthorized:()=>void):TaskRepository {
+ const authFetch:typeof fetch=async(input,init)=>{
+   const headers=new Headers(init?.headers);
+   headers.set('Authorization','Bearer '+token);
+   const result=await globalThis.fetch(input,{...init,headers,cache:'no-store'});
+   if(result.status===401)onUnauthorized();
+   return result;
+ };
+ return new HttpTaskRepository(window.location.origin,taskContract,authFetch);
+}

@@ -1,15 +1,17 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import type {FormEvent} from 'react';
-import { Activity,ArrowDownUp,ArrowLeft,ArrowRight,CalendarDays,Check,CheckCircle2,ChevronDown,ChevronLeft,ChevronRight,ChevronsUpDown,Circle,Clock3,Ellipsis,FolderKanban,LayoutDashboard,ListTodo,Menu,Plus,Search,Settings2,Sparkles,SquareKanban,Trash2,X,Zap,Pencil,PanelLeftClose,AlertCircle,Layers3 } from 'lucide-react';
+import { Activity,ArrowDownUp,ArrowLeft,ArrowRight,CalendarDays,Check,CheckCircle2,ChevronDown,ChevronLeft,ChevronRight,ChevronsUpDown,Circle,Clock3,Ellipsis,FolderKanban,LayoutDashboard,ListTodo,Menu,Plus,Search,Settings2,Sparkles,SquareKanban,Trash2,X,Pencil,PanelLeftClose,AlertCircle,Layers3 } from 'lucide-react';
 import {categories,dateKey,filterTasks,formatDate,priorities,priorityLabels,relativeDate,stats,statuses,statusLabels} from './tasks.ts';
 import type {Task,Draft,Status} from './tasks.ts';
-import {repository, localMode} from './config.ts';
+import type {TaskRepository} from './repository.ts';
+import type {UserProfile} from './AuthGate.tsx';
+import {LogOut} from 'lucide-react';
 type View='overview'|'board'|'list'|'calendar';
 const statusIcons={pendente:Circle,andamento:Clock3,concluida:CheckCircle2};
 const catColors:Record<string,string>={Trabalho:'#60a5fa',Estudos:'#c084fc',Pessoal:'#34d399',Projetos:'#fbbf24'};
 const blank=(status:Status='pendente'):Draft=>({title:'',description:'',status,priority:'media',category:'Projetos',due:relativeDate(1)});
 const viewNames:Record<View,string>={overview:'Visão geral',board:'Quadro Kanban',list:'Minhas tarefas',calendar:'Calendário'};
-function App(){
+function App({repository,user,onLogout}:{repository:TaskRepository;user:UserProfile;onLogout:()=>void}){
  const [tasks,setTasks]=useState<Task[]>([]);
  const [view,setView]=useState<View>('overview');
  const [query,setQuery]=useState('');
@@ -30,7 +32,7 @@ function App(){
  const [selectedDay,setSelectedDay]=useState<string|null>(null);
  const searchRef=useRef<HTMLInputElement>(null);
  const titleRef=useRef<HTMLInputElement>(null);
- useEffect(()=>{repository.list().then(setTasks).catch(e=>setError(localMode?e.message:'Não foi possível conectar à API. Verifique se o backend está executando na porta 8080.')).finally(()=>setLoading(false));},[]);
+ useEffect(()=>{repository.list().then(setTasks).catch(e=>setError('Não foi possível carregar tarefas. Verifique a conexão com a API.')).finally(()=>setLoading(false));},[]);
  useEffect(()=>{const listener=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&e.key==='k'){e.preventDefault();searchRef.current?.focus();}if(e.key==='Escape'){setDraft(null);setDeleting(null);setMobile(false);}};window.addEventListener('keydown',listener);return()=>window.removeEventListener('keydown',listener);},[]);
  useEffect(()=>{if(draft)titleRef.current?.focus();},[!!draft]);
  useEffect(()=>{if(!notice)return;const id=window.setTimeout(()=>setNotice(''),2800);return()=>window.clearTimeout(id);},[notice]);
@@ -45,7 +47,8 @@ function App(){
  const move=async(t:Task,s:Status)=>{if(t.status===s)return;await perform(()=>repository.update(t.id,{title:t.title,description:t.description,category:t.category,priority:t.priority,due:t.due,status:s}),'Status atualizado.');};
  const remove=async()=>{if(!deleting)return;const ok=await perform(()=>repository.remove(deleting.id),'Tarefa excluída.');if(ok){setDeleting(null);setDraft(null);}};
  const dateTitle=new Intl.DateTimeFormat('pt-BR',{weekday:'long',day:'numeric',month:'long'}).format(new Date());
- const initials='CA';
+ const firstName=user.displayName.trim().split(/\s+/)[0]||'Usuário';
+ const initials=user.displayName.trim().split(/\s+/).slice(0,2).map(n=>n[0]).join('').toUpperCase();
  const cards=[{label:'Total de tarefas',value:summary.total,icon:Layers3,color:'purple',detail:'Todas as atividades'},{label:'Em andamento',value:summary.active,icon:Activity,color:'blue',detail:'Tarefas em execução'},{label:'Concluídas',value:summary.done,icon:CheckCircle2,color:'green',detail:'Do total de tarefas'},{label:'Vencidas',value:summary.overdue,icon:AlertCircle,color:'orange',detail:'Precisam de atenção'}];
  const navItem=(v:View,Icon:typeof Circle)=><button key={v} className={'nav-item '+(view===v&&category==='Todas'?'active':'')} onClick={()=>nav(v)}><Icon size={19}/><span>{viewNames[v]}</span>{view===v&&category==='Todas'&&<span className="nav-indicator"/>}</button>;
  const taskCard=(t:Task)=><article key={t.id} className={'task-card '+(dragging===t.id?'dragging':'')} draggable={!busy} onDragStart={e=>{e.dataTransfer.setData('text/plain',t.id);e.dataTransfer.effectAllowed='move';setDragging(t.id);}} onDragEnd={()=>{setDragging(null);setOver(null);}}>
@@ -65,23 +68,23 @@ function App(){
  return <div className="app-shell">
   {mobile&&<button className="scrim" aria-label="Fechar menu" onClick={()=>setMobile(false)}/>}
   <aside className={'sidebar '+(mobile?'mobile-open':'')}>
-   <div className="brand"><div className="brand-icon"><Zap size={24} fill="currentColor"/></div><div><strong>TaskFlow<span>.</span></strong><small>JAVA EDITION</small></div><button className="mobile-close icon-button" aria-label="Fechar menu" onClick={()=>setMobile(false)}><PanelLeftClose size={20}/></button></div>
+   <div className="brand"><div className="brand-icon"><img src="/prumo.svg" width={42} height={42} alt=""/></div><div><strong>Prumo<span>.</span></strong></div><button className="mobile-close icon-button" aria-label="Fechar menu" onClick={()=>setMobile(false)}><PanelLeftClose size={20}/></button></div>
    <div className="workspace-switch"><div className="workspace-icon"><FolderKanban size={19}/></div><div><strong>Meu workspace</strong><small>Espaço pessoal</small></div></div>
    <div className="nav-label">WORKSPACE</div><nav className="nav-group">{navItem('overview',LayoutDashboard)}{navItem('board',SquareKanban)}{navItem('list',ListTodo)}{navItem('calendar',CalendarDays)}</nav>
    <div className="nav-label categories-label">CATEGORIAS</div><nav className="nav-group">{categories.map(c=><button key={c} onClick={()=>{setView('board');setCategory(c);setPriority('Todas');setQuery('');setMobile(false);}} className={'nav-item category-nav '+(category===c?'active':'')}><span className="category-dot" style={{background:catColors[c]}}/><span>{c}</span><small>{tasks.filter(t=>t.category===c).length}</small></button>)}</nav>
-   <div className="sidebar-bottom"><div className="profile"><div className="avatar">{initials}</div><div><strong>Caio Augusto</strong><small>Workspace pessoal</small></div></div></div>
+   <div className="sidebar-bottom"><div className="profile"><div className="avatar">{initials}</div><div className="profile-name"><strong>{user.displayName}</strong><small>Workspace pessoal</small></div><button className="icon-button ml-auto" title="Sair" aria-label="Sair" onClick={onLogout}><LogOut size={17}/></button></div></div>
   </aside>
   <main className="main">
    <header className="topbar"><div className="breadcrumbs"><button className="mobile-menu icon-button" aria-label="Abrir menu" onClick={()=>setMobile(true)}><Menu/></button><span className="breadcrumb-muted">Workspace</span><ChevronRight size={15}/><strong>{viewNames[view]}</strong></div><div className="top-actions"><div className="search-box"><Search size={17}/><input ref={searchRef} placeholder="Buscar tarefas..." aria-label="Buscar tarefas" value={query} onChange={e=>setQuery(e.target.value)}/>{query?<button className="icon-button" aria-label="Limpar busca" onClick={()=>setQuery('')}><X size={14}/></button>:<kbd>Ctrl K</kbd>}</div><button className="primary-btn" onClick={()=>openNew()}><Plus size={19}/><span>Nova tarefa</span></button></div></header>
    <div className="content">
-    <div className="intro"><div><div className="eyebrow"><CalendarDays size={15}/>{dateTitle}</div><h1>{view==='overview'?'Olá, Caio!':viewNames[view]}{view==='overview'&&<span className="wave"> ✨</span>}</h1><p>{view==='overview'?'Organize suas prioridades e acompanhe seu progresso.':view==='calendar'?'Visualize suas tarefas por prazo de vencimento.':'Gerencie e acompanhe todas as suas atividades.'}</p></div>{view==='overview'&&<div className="progress-chip"><div className="ring" style={{background:'conic-gradient(#a78bfa '+summary.percent+'%, #2a2936 0)'}}><span>{summary.percent}%</span></div><div><strong>Seu progresso</strong><small>{summary.done} de {summary.total} concluídas</small></div></div>}</div>
+    <div className="intro"><div><div className="eyebrow"><CalendarDays size={15}/>{dateTitle}</div><h1>{view==='overview'?'Olá, '+firstName+'!':viewNames[view]}{view==='overview'&&<span className="wave"> ✨</span>}</h1><p>{view==='overview'?'Organize suas prioridades e acompanhe seu progresso.':view==='calendar'?'Visualize suas tarefas por prazo de vencimento.':'Gerencie e acompanhe todas as suas atividades.'}</p></div>{view==='overview'&&<div className="progress-chip"><div className="ring" style={{background:'conic-gradient(#a78bfa '+summary.percent+'%, #2a2936 0)'}}><span>{summary.percent}%</span></div><div><strong>Seu progresso</strong><small>{summary.done} de {summary.total} concluídas</small></div></div>}</div>
     {view==='overview'&&<div className="stats-grid">{cards.map(({label,value,icon:Icon,color,detail})=><div className="stat-card" key={label}><div className="stat-top"><span>{label}</span><span className={'stat-icon '+color}><Icon size={19}/></span></div><strong className="stat-value">{value}</strong><small>{detail}</small></div>)}</div>}
     {error&&!draft&&!deleting&&<div className="error-banner" role="alert"><AlertCircle size={18}/>{error}<button className="icon-button" onClick={()=>setError('')} aria-label="Fechar"><X size={16}/></button></div>}
     <section className="tasks-section"><div className="section-heading"><div><h2>{view==='overview'?'Suas tarefas':view==='calendar'?'Prazos':view==='list'?'Lista de tarefas':'Quadro de tarefas'} <span className="section-count">{visible.length}</span></h2>{view==='overview'&&<p>Arraste os cartões para atualizar o status.</p>}</div><div className="view-toggle"><button aria-label="Kanban" className={view==='overview'||view==='board'?'selected':''} onClick={()=>setView('board')}><SquareKanban size={17}/><span>Quadro</span></button><button aria-label="Lista" className={view==='list'?'selected':''} onClick={()=>setView('list')}><ListTodo size={17}/><span>Lista</span></button><button aria-label="Calendário" className={view==='calendar'?'selected':''} onClick={()=>setView('calendar')}><CalendarDays size={17}/></button></div></div>
     <div className="filter-row"><div className="filters"><span className="filter-label"><Settings2 size={17}/> Filtros</span><select aria-label="Filtrar categoria" value={category} onChange={e=>setCategory(e.target.value)}><option value="Todas">Todas as categorias</option>{categories.map(c=><option key={c}>{c}</option>)}</select><select aria-label="Filtrar prioridade" value={priority} onChange={e=>setPriority(e.target.value)}><option value="Todas">Todas as prioridades</option>{priorities.map(p=><option key={p} value={p}>{priorityLabels[p]}</option>)}</select>{(category!=='Todas'||priority!=='Todas'||query)&&<button className="clear-filter" onClick={()=>{setCategory('Todas');setPriority('Todas');setQuery('');}}>Limpar</button>}</div><button className={'secondary-btn sort '+(sort?'on':'')} onClick={()=>setSort(!sort)} aria-pressed={sort}><ArrowDownUp size={15}/><span>Prazo</span></button></div>
     {loading?<p className="empty-col">Carregando tarefas...</p>:view==='calendar'?calendar:view==='list'?list:board}
     </section>
-    <footer className="page-footer"><span><Zap size={13}/> TaskFlow Java</span><span>{localMode?"Modo demonstração · armazenamento local":"Java 21 · Spring Boot · API REST"}</span></footer>
+    <footer className="page-footer"><span><img src="/prumo.svg" width={15} height={15} alt=""/> Prumo</span><span>Workspace pessoal</span></footer>
    </div>
   </main>
   {notice&&<div className="toast" role="status"><CheckCircle2 size={19}/>{notice}</div>}

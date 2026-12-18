@@ -1,17 +1,7 @@
-# TaskFlow — Frontend
+# TaskFlow — Frontend autenticado
 
-React + Vite + TypeScript + Tailwind. Use Node.js e npm (no PowerShell corporativo, `npm.cmd`).
+React + Vite + TypeScript + Tailwind. Node.js e npm. Execute `npm.cmd ci`, depois `npm.cmd run dev`. A API Spring Boot precisa estar executando na porta 8080. O proxy Vite encaminha /api para a API local.
 
-```powershell
-npm.cmd ci
-npm.cmd run dev
-```
+Cadastre uma conta ou faça login. Seu JWT permanece apenas na memória e expira em aproximadamente 30 minutos. Atualizar a página exige novo login. Remover o token do cliente encerra a sessão local; não há revogação no servidor.
 
-A aplicação usa por padrão a API REST Spring Boot em 127.0.0.1:8080, via proxy do Vite. Veja as instruções de execução no documento de integração do pacote. As tarefas estão no banco da API, não no navegador. Para executar a interface como demonstração isolada, crie `.env.local` com `VITE_TASKFLOW_MODE=local` e reinicie o Vite. Os dados desse modo são separados e não se sincronizam automaticamente.
-
-```powershell
-npm.cmd test
-npm.cmd run build
-```
-
-Para produção, sirva o build atrás de um servidor que encaminhe /api/ ao backend. A API ainda é local e não possui autenticação; não a exponha publicamente.
+Os dados de exemplo do modo local antigo não são utilizados nesta versão autenticada. As tarefas anteriores sem dono não são migradas automaticamente. Consulte FULLSTACK.md na raiz para instruções e limites de segurança.

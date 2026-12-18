@@ -27,9 +27,14 @@ public class Task {
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
+    // Nullable apenas para preservar tarefas legadas da versão anterior.
+    @ManyToOne(fetch=FetchType.LAZY)
+    @JoinColumn(name="owner_id")
+    private UserAccount owner;
     protected Task() {}
 
-    public Task(TaskRequest request) {
+    public Task(TaskRequest request, UserAccount owner) {
+        this.owner = java.util.Objects.requireNonNull(owner);
         this.id = UUID.randomUUID().toString();
         this.createdAt = Instant.now();
         update(request);

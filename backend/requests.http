@@ -1,38 +1,49 @@
 @baseUrl = http://127.0.0.1:8080
-# Substitua o ID pelo retornado no POST.
+# Preencha token apenas localmente; não salve um token real neste arquivo.
+@token = COLE-O-TOKEN-SOMENTE-PARA-TESTE-LOCAL
 @taskId = COLE-O-ID-AQUI
 
-### Listar
-GET {{baseUrl}}/api/tasks
-
-### Criar
-POST {{baseUrl}}/api/tasks
+### Cadastro (valores fictícios; escolha uma senha de teste)
+POST {{baseUrl}}/api/auth/register
 Content-Type: application/json
 
 {
-  "title": "Estudar Spring Boot",
-  "description": "Praticar CRUD",
-  "status": "pendente",
-  "priority": "alta",
-  "category": "Estudos",
-  "due": "2026-12-20"
+  "displayName":"Usuário de teste",
+  "email":"demo@example.test",
+  "password":"<senha-de-teste>"
+}
+
+### Login
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email":"demo@example.test",
+  "password":"<senha-de-teste>"
+}
+
+### Listar
+GET {{baseUrl}}/api/tasks
+Authorization: Bearer {{token}}
+
+### Criar
+POST {{baseUrl}}/api/tasks
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title":"Estudar Spring Boot",
+  "description":"Praticar CRUD",
+  "status":"pendente",
+  "priority":"alta",
+  "category":"Estudos",
+  "due":"2026-12-20"
 }
 
 ### Consultar
 GET {{baseUrl}}/api/tasks/{{taskId}}
-
-### Atualizar
-PUT {{baseUrl}}/api/tasks/{{taskId}}
-Content-Type: application/json
-
-{
-  "title": "Estudar Spring Boot",
-  "description": "Praticar CRUD",
-  "status": "concluida",
-  "priority": "alta",
-  "category": "Estudos",
-  "due": "2026-12-20"
-}
+Authorization: Bearer {{token}}
 
 ### Excluir
 DELETE {{baseUrl}}/api/tasks/{{taskId}}
+Authorization: Bearer {{token}}

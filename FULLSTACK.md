@@ -1,15 +1,16 @@
-# TaskFlow Java — Full Stack
+# TaskFlow Java — Full Stack com autenticação (MVP local)
 
-Evolução independente do projeto de Design Patterns. Este pacote possui apenas as novas pastas `backend` e `frontend`, para incluir no repositório `taskflow-design-patterns-java` na branch `feature/fullstack`. Os arquivos originais `src/`, `test/`, `executar.bat`, `testar.bat` e o README original do repositório não precisam ser substituídos.
+Evolução do projeto de terminal para API Spring Boot e interface React. A versão de terminal e a versão C# não precisam ser alteradas.
 
-## Instalação no Windows
+## Atualização da branch authentication
 
-1. Faça backup de quaisquer alterações novas que você tenha feito em `backend/` e `frontend/`.
-2. Extraia as duas pastas do ZIP na raiz do repositório em `C:\projetos\taskflow-design-patterns-java`. O backend já preparado pelo Spring Initializr pode ser substituído pelos arquivos novos, desde que ainda seja a base vazia.
-3. Abra dois terminais no VS Code.
+1. Confirme que está na branch `feature/authentication` e sem alterações locais não salvas.
+2. Pare o backend e o frontend (Ctrl+C nos respectivos terminais).
+3. Faça um backup da pasta `backend/data` fora do repositório antes de qualquer mudança de esquema. Contém dados pessoais; não envie, não publique e não inclua no Git.
+4. Extraia o ZIP na raiz do repositório, substituindo os arquivos de código de backend/frontend. O ZIP não contém `data/`, `node_modules/`, `target/`, `.env`, chaves nem banco.
+5. Execute os testes e inicie os dois servidores:
 
 Terminal 1:
-
 ```powershell
 cd C:\projetos\taskflow-design-patterns-java\backend
 .\mvnw.cmd clean test
@@ -17,68 +18,52 @@ cd C:\projetos\taskflow-design-patterns-java\backend
 ```
 
 Terminal 2:
-
 ```powershell
 cd C:\projetos\taskflow-design-patterns-java\frontend
 npm.cmd ci
 npm.cmd run dev
 ```
 
-Abra http://127.0.0.1:5173 (ou a porta mostrada pelo Vite).
-O backend fica em http://127.0.0.1:8080. O proxy do Vite encaminha /api ao backend, evitando CORS no ambiente de desenvolvimento. O servidor é restrito ao loopback; não há login nem autorização nesta etapa. Não publique a API sem autenticação e revisão de segurança.
+Abra a URL indicada pelo Vite (normalmente http://127.0.0.1:5173). Cadastre uma conta pessoal de teste e crie tarefas. Use e-mail fictício para teste e uma senha única (mínimo 12 caracteres, máximo 72 bytes). Não use senha da empresa.
 
-## Contrato da API implementado
+## API
 
-| Método | Caminho | Resposta |
-| --- | --- | --- |
-| GET | /api/tasks | 200 e lista de tarefas |
-| GET | /api/tasks/{id} | 200 e tarefa |
-| POST | /api/tasks | 201 e tarefa criada |
-| PUT | /api/tasks/{id} | 200 e tarefa atualizada |
-| DELETE | /api/tasks/{id} | 204 |
-
-ID inexistente retorna 404. Dados com validação inválida retornam 400. A criação e a atualização exigem o mesmo DTO:
-
+POST /api/auth/register — 201
 ```json
-{
-  "title": "Estudar Spring Boot",
-  "description": "Criar a API do TaskFlow",
-  "status": "pendente",
-  "priority": "alta",
-  "category": "Estudos",
-  "due": "2026-12-20"
-}
+{"displayName":"Usuário de teste","email":"demo@example.test","password":"<senha-de-teste>"}
 ```
+POST /api/auth/login — 200
+```json
+{"email":"demo@example.test","password":"<senha-de-teste>"}
+```
+Os dois endpoints retornam accessToken, tokenType (Bearer), expiresIn (1800 segundos), e user (id, displayName, email). Não retornam o hash da senha. A resposta de autenticação desabilita cache. Não compartilhe o token.
 
-A resposta contém os mesmos campos, além de `id` (UUID em texto) e `createdAt` (data e hora ISO-8601 em UTC).
-Valores aceitos:
-- status: pendente, andamento, concluida;
-- priority: baixa, media, alta;
-- category: Trabalho, Estudos, Pessoal, Projetos.
-- due: data ISO (YYYY-MM-DD). Prazos no passado são permitidos para representar tarefas vencidas.
+Todas as rotas de tarefas exigem Authorization: Bearer <token>.
+- GET /api/tasks (200)
+- GET /api/tasks/{id} (200)
+- POST /api/tasks (201)
+- PUT /api/tasks/{id} (200)
+- DELETE /api/tasks/{id} (204)
 
-## Organização e responsabilidades
+O corpo da tarefa preserva o contrato anterior: title, description, status, priority, category, due (YYYY-MM-DD). A resposta possui id e createdAt. O dono é derivado exclusivamente do JWT validado pelo servidor, nunca do corpo enviado pelo cliente. Tarefas de outra conta retornam 404.
 
-- Controller: HTTP e validação de entrada.
-- DTO (records): contrato JSON de entrada e saída.
-- Service: operações de negócio e transações.
-- Repository: persistência pelo Spring Data JPA.
-- Entity: representação persistente de tarefa.
-- Frontend: React + TypeScript + Tailwind + adaptador HTTP; indicadores e filtros calculados a partir da lista JSON.
+## Decisões de segurança
 
-A API usa banco H2 persistente em arquivo (`backend/data/`). O banco inicia vazio e os dados permanecem ao reiniciar a aplicação. Os dados de exemplo da primeira versão local do frontend não são importados automaticamente. O diretório de dados é ignorado pelo Git. Para testes, é usado H2 em memória separado dos seus dados.
+- Spring Security OAuth2 Resource Server valida JWT (HS256 e issuer).
+- Senhas são armazenadas como hash BCrypt com custo 12; não como texto puro.
+- Uma chave aleatória de 256 bits é criada a cada inicialização local se nenhuma chave de ambiente for fornecida; nenhuma chave está no Git.
+- Opcional: forneça TASKFLOW_JWT_SECRET com valor Base64 de pelo menos 32 bytes aleatórios, por ambiente privado. Não coloque o valor no frontend, código, logs, README, terminal compartilhado ou Git.
+- Tokens expiram em aproximadamente 30 minutos e ficam apenas na memória do React. Atualizar a página ou fechar a aba exige novo login. Logout remove o token do cliente, não revoga cópias previamente emitidas no servidor. Tokens já emitidos permanecem válidos até expirar (ou reiniciar a API com chave efêmera). Não há refresh token.
+- HTTP local sem cookies automáticos, com API e Vite restritos ao loopback. O Vite encaminha /api ao backend. A proteção CSRF padrão é desativada somente neste desenho stateless com Bearer explícito.
+- Não exponha este MVP na Internet: HTTPS, controle de tentativas de login, recuperação/verificação de e-mail, revogação de sessões, política de chave persistente e migrations versionadas precisam ser implementados antes de produção.
+- O perfil SQL Server anterior permanece como preparação e ainda não foi validado; o banco padrão é H2 persistente local.
 
-## SQL Server
+## Tarefas antigas
 
-O driver está incluído e existe um perfil `sqlserver` que lê TASKFLOW_DB_URL, TASKFLOW_DB_USER e TASKFLOW_DB_PASSWORD do ambiente. Ainda é necessário provisionar a tabela com um mecanismo de migração e testar o perfil com uma instância SQL Server; o perfil usa ddl-auto=validate e não cria tabelas automaticamente. Não compartilhe credenciais, nem configure a API pessoal para utilizar bancos da empresa.
+O novo campo owner_id é nullable para que o Hibernate possa preservar os registros antigos. Tarefas da versão sem login permanecem no banco sem dono e ficam ocultas para todas as contas. Não há atribuição silenciosa à primeira conta cadastrada. Para recuperar tarefas anteriores, uma migração local explícita com backup e conferência do proprietário deve ser realizada separadamente.
 
-## Design Patterns
+## Testes
 
-O projeto de terminal anterior permanece intacto. A nova API possui uma camada Service que oferece operações de negócio à camada Controller, semelhante à Facade anterior; usa DI gerenciada pelo Spring em vez de Singleton manual. O JPA passa a substituir o repositório em memória. As estratégias de notificação de e-mail/SMS/WhatsApp não foram transportadas neste MVP; poderão ser integradas sem serviços reais inicialmente.
+O backend possui testes de cadastro/login/hash, acesso sem JWT, CRUD autenticado, isolamento entre contas, dados inválidos e preservação de tarefas legadas. O frontend mantém testes de lógica e adaptador HTTP. Use `npm.cmd test` e `npm.cmd run build`.
 
-## Próximos passos
-
-- Executar testes com SQL Server e criar migrations.
-- Implementar autenticação e autorização antes de qualquer publicação.
-- Evoluir regras de negócio de datas, perfis e notificações.
-- Adicionar CI e testes de navegador no repositório.
+Após testar localmente, revise o Git antes de publicar: proteja banco, variáveis de ambiente, credenciais reais e informações de trabalho. Nenhuma credencial de produção está incluída. Dados de API em requests.http são exemplos fictícios.
